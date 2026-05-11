@@ -7,8 +7,8 @@ const app = express();
 
 // Middleware
 app.use(cors({
-  origin: [process.env.FRONTEND_URL || 'http://localhost:5173', process.env.ADMIN_URL || 'http://localhost:5174'],
-  credentials: true
+  origin: '*', // Allow all origins for development
+  credentials: false
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

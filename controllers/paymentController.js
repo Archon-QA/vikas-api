@@ -1,4 +1,12 @@
 const { Order } = require('../models');
+const Razorpay = require('razorpay');
+const crypto = require('crypto');
+
+// Initialize Razorpay
+const razorpay = new Razorpay({
+  key_id: process.env.RAZORPAY_KEY_ID || 'test_key_id',
+  key_secret: process.env.RAZORPAY_KEY_SECRET || 'test_key_secret'
+});
 
 /**
  * Create Razorpay order
@@ -24,24 +32,22 @@ const createPayment = async (req, res) => {
       return res.status(400).json({ error: 'Amount mismatch', status: 400 });
     }
 
-    // TODO: In Phase 2.4, integrate Razorpay API to create order
-    // const razorpayOrder = await razorpay.orders.create({
-    //   amount: Math.round(total_amount * 100), // Convert to paise
-    //   currency: 'INR',
-    //   receipt: order.order_ref,
-    //   notes: {
-    //     order_id: order.id,
-    //     customer_name: order.customer_name
-    //   }
-    // });
-
-    // For now, return mock response
-    const razorpay_order_id = `order_${Date.now()}_mock`;
+    // Create Razorpay order
+    const razorpayOrder = await razorpay.orders.create({
+      amount: Math.round(parseFloat(total_amount) * 100), // Convert to paise
+      currency: 'INR',
+      receipt: order.order_ref,
+      notes: {
+        order_id: order.id,
+        customer_name: order.customer_name,
+        customer_phone: order.customer_phone
+      }
+    });
 
     res.json({
       status: 200,
       data: {
-        razorpay_order_id,
+        razorpay_order_id: razorpayOrder.id,
         order_id: order.id,
         order_ref: order.order_ref,
         amount: total_amount,
@@ -49,8 +55,7 @@ const createPayment = async (req, res) => {
         customer_name: order.customer_name,
         customer_email: order.customer_email,
         customer_phone: order.customer_phone,
-        // TODO: Add these in Phase 2.4
-        // razorpay_key_id: process.env.RAZORPAY_KEY_ID
+        razorpay_key_id: process.env.RAZORPAY_KEY_ID
       }
     });
   } catch (error) {
@@ -71,16 +76,16 @@ const verifyPayment = async (req, res) => {
       return res.status(400).json({ error: 'Missing payment details', status: 400 });
     }
 
-    // TODO: In Phase 2.4, verify signature using crypto
-    // const body = razorpay_order_id + '|' + razorpay_payment_id;
-    // const expectedSignature = crypto
-    //   .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
-    //   .update(body.toString())
-    //   .digest('hex');
-    //
-    // if (expectedSignature !== razorpay_signature) {
-    //   return res.status(400).json({ error: 'Invalid payment signature', status: 400 });
-    // }
+    // Verify signature using crypto
+    const body = razorpay_order_id + '|' + razorpay_payment_id;
+    const expectedSignature = crypto
+      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET || 'test_key_secret')
+      .update(body.toString())
+      .digest('hex');
+
+    if (expectedSignature !== razorpay_signature) {
+      return res.status(400).json({ error: 'Invalid payment signature', status: 400 });
+    }
 
     // Find and update order
     const order = await Order.findByPk(order_id);

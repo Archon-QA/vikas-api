@@ -1,9 +1,13 @@
 const { Order, Product } = require('../models');
+const { sendOrderConfirmationSMS } = require('../services/smsService');
 
 /**
  * Validation helpers
  */
-const validatePhone = (phone) => /^[6-9]\d{9}$/.test(phone);
+const validatePhone = (phone) => {
+  const cleaned = phone.replace(/\s+/g, '').replace(/^\+91/, '');
+  return /^\d{10}$/.test(cleaned);
+};
 const validateEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 /**
@@ -32,7 +36,7 @@ const submitOrder = async (req, res) => {
       return res.status(400).json({ error: 'Invalid phone number format', status: 400 });
     }
 
-    if (!validateEmail(customer_email)) {
+    if (customer_email && !validateEmail(customer_email)) {
       return res.status(400).json({ error: 'Invalid email format', status: 400 });
     }
 
@@ -131,6 +135,11 @@ const submitOrder = async (req, res) => {
         status: order.status,
         created_at: order.created_at
       }
+    });
+
+    // Send confirmation SMS asynchronously (don't wait for it)
+    sendOrderConfirmationSMS(order.customer_phone, order.order_ref, order.total_amount).catch(err => {
+      console.error('Failed to send SMS:', err);
     });
   } catch (error) {
     console.error('Error creating order:', error);

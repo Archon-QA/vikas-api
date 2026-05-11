@@ -1,5 +1,6 @@
 const { Order, User } = require('../models');
 const { Op } = require('sequelize');
+const { sendOrderStatusSMS, sendFeedbackRequestSMS } = require('../services/smsService');
 
 /**
  * Get all orders (admin view with filters)
@@ -131,6 +132,22 @@ const updateOrderStatus = async (req, res) => {
         { model: User, as: 'delivery_staff', attributes: ['id', 'full_name', 'phone'] }
       ]
     });
+
+    // Send status update SMS asynchronously
+    if (status && updatedOrder.customer_phone) {
+      sendOrderStatusSMS(updatedOrder.customer_phone, updatedOrder.order_ref, status).catch(err => {
+        console.error('Failed to send status SMS:', err);
+      });
+
+      // Send feedback request SMS if order is delivered
+      if (status === 'delivered') {
+        setTimeout(() => {
+          sendFeedbackRequestSMS(updatedOrder.customer_phone, updatedOrder.order_ref).catch(err => {
+            console.error('Failed to send feedback SMS:', err);
+          });
+        }, 5000); // Send after 5 seconds
+      }
+    }
 
     res.json({
       status: 200,
